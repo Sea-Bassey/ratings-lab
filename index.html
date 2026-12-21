@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ratings Lab</title>
+<meta name="claude:search" content="Ratings Lab is a tuning desk for the player ratings of PES 2021 based football games such as SP Football Life. You load your game's Player.bin, reshape the spread of overall ratings with sliders, a rating equaliser, position trims and a shuffle, watch the before and after chart, then download a new Player.bin. Green pitch colours with a gold accent. Also called a ratings tuner, ratings editor or database rebalancer.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="theme-color" content="#1d6b3c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a mixing desk for a football database, plain and exact.
+   IDEA: the whole player pool is one sound; you shape it with faders and see the wave change.
+   PICTURE: before/after rating chart on the right, faders on the left, the detail tables below.
+   COLOUR and TYPE: pitch green field, chalk white, one gold accent; Barlow Condensed for figures.
+   LAYOUT: load bar, then desk (controls | chart + tiles), then positions, players, export. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f1,#0c1510);--ink:light-dark(#122018,#e6efe8);--mute:light-dark(#5a6b60,#9bb0a2);--field:light-dark(#1d6b3c,#15502d);--chalk:#f7fbf5;--gold:#e0a91b;--line:light-dark(#d5ddd3,#22352a);--card:light-dark(#ffffff,#122019);--before:light-dark(#9aa8a0,#5d7267);--up:light-dark(#1d7a43,#5fd08c);--down:light-dark(#b3402e,#f08a76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+h1{font-size:clamp(34px,4.5vw,50px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-size:26px;line-height:1.1;margin:0 0 10px;text-wrap:balance}
+h3{font-size:19px;margin:0;letter-spacing:.02em;text-transform:uppercase}
+p{margin:0}
+.mute{color:var(--mute)}
+.top{background:var(--field);color:var(--chalk)}
+.top .lede{color:#cfe3d5;max-width:68ch}
+.load{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+.drop{flex:1 1 320px;border:2px dashed #ffffff66;border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.drop.over{background:#ffffff22;border-color:var(--gold)}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--gold)}
+button.primary{background:var(--gold);color:#122018;border-color:var(--gold)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.top button{border-color:#ffffff55;background:#ffffff14;color:var(--chalk)}
+.top button.primary{background:var(--gold);color:#122018}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.status{font-weight:600}
+.found{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.found select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid #ffffff55;background:#ffffff14;color:inherit;max-width:100%}
+.found select option{color:#122018}
+.ok{background:#ffffff22;border-radius:8px;padding:10px 14px;margin-top:12px}
+.err{background:#b3402e;color:#fff;border-radius:8px;padding:10px 14px;margin-top:12px}
+.desk{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.desk{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}
+.controls{display:grid;gap:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:0 12px;border-radius:999px;font-size:15px}
+.fader{display:grid;gap:2px}
+.fader .head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:600}
+.fader output{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-variant-numeric:tabular-nums}
+.fader small{color:var(--mute)}
+input[type=range]{width:100%;height:32px;accent-color:var(--gold);margin:0}
+input[type=number],input[type=search],textarea{font:16px Barlow,sans-serif;min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=number]{width:72px}
+.eq{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;text-align:center}
+.eq label{display:grid;gap:2px;justify-items:center;font-size:13px;color:var(--mute)}
+.eq input{writing-mode:vertical-lr;direction:rtl;width:28px;height:120px}
+.eq b{font-family:"Barlow Condensed",sans-serif;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile .k{font-size:14px;color:var(--mute)}
+.tile .v{font-family:"Barlow Condensed",sans-serif;font-size:34px;line-height:1.05;font-variant-numeric:tabular-nums}
+.tile .was{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.down{color:var(--down)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.chart svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:6px}
+.sw{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px}
+.right{display:grid;gap:14px}
+.notes{display:grid;gap:6px;margin:0;padding-left:20px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,td.l,th.l{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.step{display:inline-flex;align-items:center;gap:4px}
+.step button{min-height:32px;width:32px;padding:0}
+.step b{display:inline-block;width:3ch;text-align:center;font-family:"Barlow Condensed",sans-serif;font-size:19px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold)}
+textarea{width:100%;min-height:70px;padding:8px 10px;font:14px ui-monospace,Consolas,monospace}
+.foot{font-size:15px;color:var(--mute);max-width:80ch;display:grid;gap:8px}
+@media(prefers-reduced-motion:no-preference){.chart rect{transition:height .12s,y .12s}}
+</style></head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Ratings Lab</h1>
+  <p class="lede">Reshape how player ratings are spread across your game. Open your game, move the faders, watch the chart, save the new ratings. Works with PES 2021 based games: SP Football Life 2025 to 2027 and PES 2021 itself. Nothing leaves your computer.</p>
+  <div class="load">
+    <div class="drop" id="drop">
+      <button class="primary" id="find" hidden>Find my game</button>
+      <button id="pick">Load a Player.bin by hand</button>
+      <input type="file" id="file" hidden>
+      <span>or drop the file here.</span>
+      <span class="status" id="status"></span>
+    </div>
+    <button id="sample">Use made-up sample players</button>
+    <button id="install" hidden>Install as an app</button>
+  </div>
+  <p class="lede" id="findHelp" hidden style="margin-top:10px">Find my game: choose the folder your game is installed in. Ratings Lab reads sider.ini, finds the Player.bin the game uses, and can save the new one in its place with a backup.</p>
+  <div class="found" id="found" hidden><label for="copies">Player.bin copies found:</label><select id="copies"></select><button id="reopen" hidden></button></div>
+  <div class="ok" id="ok" hidden></div>
+  <div class="err" id="err" hidden></div>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap desk">
+  <div class="controls">
+    <div class="panel">
+      <h3>Starting points</h3>
+      <div class="chips" id="presets"></div>
+    </div>
+    <div class="panel">
+      <h3>Shape</h3>
+      <div class="fader"><div class="head"><label for="mean">Average rating</label><output id="meanO"></output></div><input type="range" id="mean" min="50" max="90" step="0.1"></div>
+      <div class="fader"><div class="head"><label for="sd">Spread</label><output id="sdO"></output></div><input type="range" id="sd" min="1" max="15" step="0.1"><small>How far players sit from the average (standard deviation). Higher means a bigger gap between stars and squad players.</small></div>
+      <div class="fader"><div class="head"><label for="floor">Lowest rating</label><output id="floorO"></output></div><input type="range" id="floor" min="40" max="80" step="1"></div>
+      <div class="fader"><div class="head"><label for="ceil">Highest rating</label><output id="ceilO"></output></div><input type="range" id="ceil" min="60" max="99" step="1"><small>Lowest and highest are hard limits. Average and spread are targets; the tiles show what was reached.</small></div>
+    </div>
+    <div class="panel">
+      <h3>Rating equaliser</h3>
+      <p class="mute">Lift or cut players by the rating they have now. Each fader is a rating band.</p>
+      <div class="eq" id="eq"></div>
+    </div>
+    <div class="panel">
+      <h3>Shuffle</h3>
+      <div class="fader"><div class="head"><label for="jit">Random movement</label><output id="jitO"></output></div><input type="range" id="jit" min="0" max="4" step="0.1" value="0"><small>Gives every player his own small push up or down, so the pecking order changes.</small></div>
+      <div class="row"><button id="reroll">Re-roll the dice</button><span class="mute">Seed <b id="seedO"></b></span></div>
+    </div>
+    <div class="panel">
+      <h3>Who is changed</h3>
+      <div class="row"><label for="ageMin">Aged</label><input type="number" id="ageMin" min="15" max="60" value="15"><label for="ageMax">to</label><input type="number" id="ageMax" min="15" max="60" value="60"></div>
+      <p class="mute">Untick a position in the table below to leave it alone. Everyone outside the selection keeps his rating.</p>
+      <button id="reset">Reset everything</button>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="tiles" id="tiles"></div>
+    <div class="chart">
+      <h2 id="chartTitle">Players at each rating</h2>
+      <div id="hist"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--before)"></i>Now</span><span><i class="sw" style="background:var(--gold)"></i>After your changes</span><span id="hover"></span></div>
+    </div>
+    <div class="panel">
+      <h3>What this does</h3>
+      <ul class="notes" id="notes"></ul>
+    </div>
+    <div class="panel">
+      <h3>Save it</h3>
+      <div class="row">
+        <button class="primary" id="save" hidden>Save into the game</button>
+        <button class="primary" id="dl">Download the new Player.bin</button>
+        <button id="csv">Download the list of changes (CSV)</button>
+      </div>
+      <div class="row"><button id="restore" hidden>Put the original Player.bin back</button></div>
+      <p class="mute" id="dlNote"></p>
+      <label for="recipe"><b>Recipe</b> <span class="mute">Your settings as text. Copy it to share, or paste one and press Apply.</span></label>
+      <textarea id="recipe" spellcheck="false"></textarea>
+      <div class="row"><button id="copyRecipe">Copy recipe</button><button id="applyRecipe">Apply pasted recipe</button><span class="mute" id="recipeMsg"></span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>By position</h2>
+    <p class="mute">Trim a position up or down, or untick it to leave it out.</p>
+    <div class="scroll"><table id="posT"></table></div>
+    <h2 style="margin-top:22px">By age</h2>
+    <div class="scroll"><table id="ageT"></table></div>
+  </div>
+  <div>
+    <h2>Players</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input type="search" id="q" placeholder="Search a name" aria-label="Search a name">
+      <span class="chips" id="sorts"></span>
+    </div>
+    <div class="scroll"><table id="plT"></table></div>
+    <p class="mute" id="plNote"></p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap foot">
+  <h2 style="color:var(--ink)">Before you install the file</h2>
+  <p>Save into the game writes the new file where the game reads it and keeps your original beside it as <code>Player.bin.before-ratings-lab</code>. Close the game first. If you load and download by hand instead: keep a copy of your original Player.bin. The file lives at <code>common/etc/pesdb/Player.bin</code> inside your patch (a livecpk folder for Sider, or a cpk). Put the new file in the same place.</p>
+  <p>Players you changed in the game's own Edit mode keep those edits, because the Edit file wins over Player.bin. A Master League that is already running keeps the ratings it started with. Start a new one to see the new ratings there.</p>
+  <p>How it works: the game does not store an overall rating. It works it out from a player's abilities at his registered position. Ratings Lab picks a new overall for each player, then moves the abilities that count for his position one point at a time, the most important first, until the game's formula gives that number. Nothing else in the file is touched: names, ages, positions, skills, looks and values stay as they are.</p>
+  <p>The overall formula is the PES 2021 one used by the FL2027-Toolkit transfer module, which came from LM AI Director. Ratings Lab is open source (MIT licence): <a href="https://github.com/Sea-Bassey/ratings-lab" style="color:inherit">github.com/Sea-Bassey/ratings-lab</a>.</p>
+</div></section>
+</main>
+
+<script>
+"use strict";
+// ---------- game data layout (PES 2021 Player.bin: WESYS header + zlib, 312-byte records) ----------
+const REC = 312;
+const POS = ["GK","CB","LB","RB","DMF","CMF","LMF","RMF","AMF","LWF","RWF","SS","CF"];
+// abilities in formula order, with their bit offset in the record (6 bits, stored = ability - 40)
+const ABIL = ["Offensive awareness","Ball control","Dribbling","Tight possession","Low pass","Lofted pass","Finishing","Heading","Place kicking","Curl","Speed","Acceleration","Kicking power","Jump","Physical contact","Balance","Stamina","Defensive awareness","Ball winning","Aggression","GK awareness","GK catching","GK clearing","GK reflexes","GK reach"];
+const BITS = [370,281,352,416,263,402,396,288,250,332,306,344,358,294,390,376,338,275,312,384,326,364,269,320,300];
+const BIT_POS = 434, BIT_WEAK_ACC = 462, BIT_AGE = 408;
+// overall weights per position (columns in POS order), first 20 abilities
+const W = [[0,0,6,6,7,5,7,7,14,17,17,15,31],[0,0,9,9,18,23,15,15,23,19,19,19,23],[0,0,9,9,10,16,17,17,17,15,15,13,9],[0,0,5,5,5,8,8,8,7,7,7,6,5],[0,0,0,0,18,23,7,7,21,5,5,9,0],[0,0,14,14,19,21,12,12,14,9,9,9,0],[0,0,0,0,0,0,0,0,17,11,11,14,36],[0,22,0,0,0,0,0,0,0,0,0,0,3],[0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,12,0,4,4,0,0,0,0,0],[0,10,16,16,3,4,24,24,5,15,15,9,5],[0,0,14,14,3,6,21,21,7,15,15,21,5],[0,0,0,0,0,0,0,0,0,5,5,6,3],[11,19,11,11,5,0,0,0,0,0,0,0,3],[11,19,8,8,9,3,0,0,2,2,2,2,8],[0,0,4,4,4,2,0,0,3,4,4,5,2],[0,9,14,14,14,17,13,13,3,6,6,4,0],[0,25,14,14,7,3,0,0,0,0,0,0,0],[0,17,8,8,3,0,0,0,0,0,0,0,0],[0,8,5,5,1,0,0,0,0,0,0,0,0]];
+const BONUS = [8,8,9,9,9,8,8,8,8,10,10,9,8];
+const WFW = [0,23,56,56,23,23,56,56,37,47,47,37,38];
+const LO = 40, HI = 99;                       // ability and overall limits the tool writes within
+const EQ_AT = [45,55,60,65,70,75,80,85,90,95];
+
+function getBits(d, off, bit, width){
+  let v = 0;
+  for (let i = 0; i < width; i++){ const b = bit + i; v |= ((d[off + (b >> 3)] >> (b & 7)) & 1) << i; }
+  return v;
+}
+function setBits(d, off, bit, width, value){
+  if (value < 0 || value >= (1 << width)) throw new Error("value " + value + " does not fit in " + width + " bits");
+  for (let i = 0; i < width; i++){
+    const b = bit + i, m = 1 << (b & 7);
+    if ((value >> i) & 1) d[off + (b >> 3)] |= m; else d[off + (b >> 3)] &= ~m;
+  }
+}
+
+// ---------- the game's overall formula ----------
+function curve(a){
+  if (a <= 61) return a - 9;
+  const adj = {62:-6,63:-4,64:-2,65:0,66:1,67:3,68:5,69:6,70:7,71:8};
+  if (a in adj) return a + adj[a];
+  return a + (a <= 73 ? 10 : a <= 75 ? 12 : a <= 77 ? 13 : 14);
+}
+function weighted(ab, pi, wf){
+  let s = (wf - 1) * WFW[pi];
+  for (let k = 0; k < 20; k++) s += (ab[k] - 25) * W[k][pi];
+  return s;
+}
+// s = weighted sum, tot = sum of the 20 outfield abilities. Returns [overall, fraction 0..1 inside that point]
+function overallFrom(ab, pi, s, tot){
+  const gka = (ab[20] + ab[24]) >> 1, gkr = Math.floor((ab[21] + ab[22] + ab[23]) / 3);
+  if (pi === 0){
+    const x = (s + (gka - 25) * 50 + (gkr - 25) * 48 + 50) / 100 + BONUS[0];
+    return [Math.max(40, Math.floor(x)), x - Math.floor(x)];
+  }
+  const base = Math.floor((s + 50) / 100) + BONUS[pi];
+  const avg = Math.floor((Math.floor((tot + gka + gkr) * 100 / 22) + 50) / 100);
+  const c = curve(avg) * 40 + 50;
+  const x = (((s + 50) / 100 + BONUS[pi]) * 60 + c) / 100;
+  return [Math.max(40, Math.floor((base * 60 + c) / 100)), x - Math.floor(x)];
+}
+function sum20(ab){ let t = 0; for (let k = 0; k < 20; k++) t += ab[k]; return t; }
+function overall(ab, pi, wf){ return overallFrom(ab, pi, weighted(ab, pi, wf), sum20(ab))[0]; }
+
+// abilities to move per position: the ones that count, heaviest first; then the rest as a fallback
+const KEYS = POS.map((_, pi) => {
+  if (pi === 0) return { main: [20,24,21,22,23,13,14], rest: [] };
+  const all = [...Array(20).keys()];
+  const main = all.filter(k => W[k][pi] > 0).sort((a, b) => W[b][pi] - W[a][pi] || a - b);
+  return { main, rest: all.filter(k => W[k][pi] === 0) };
+});
+
+// Moves abilities one point at a time until the formula gives `target`. Returns the overall reached.
+function retarget(ab, pi, wf, target){
+  let s = weighted(ab, pi, wf), tot = sum20(ab);
+  let cur = overallFrom(ab, pi, s, tot)[0];
+  if (cur === target) return cur;
+  const dir = target > cur ? 1 : -1;
+  const pass = keys => {
+    let moved = false;
+    for (const k of keys){
+      const v = ab[k] + dir;
+      if (v < LO || v > HI) continue;
+      ab[k] = v;
+      const ds = k < 20 ? dir * W[k][pi] : 0, dt = k < 20 ? dir : 0;
+      const now = overallFrom(ab, pi, s + ds, tot + dt)[0];
+      if ((now - target) * dir > 0){ ab[k] = v - dir; continue; }   // would overshoot: try another ability
+      s += ds; tot += dt; cur = now; moved = true;
+      if (cur === target) return true;
+    }
+    return moved;
+  };
+  // When every single step would jump past the target (the average-ability part of the formula moves
+  // in jumps), trade instead: one point onto an ability that counts, one point off one that does not.
+  let turn = 0;
+  const trade = () => {
+    let moved = false;
+    const rest = KEYS[pi].rest;
+    for (const k of KEYS[pi].main){
+      const v = ab[k] + dir;
+      if (k >= 20 || v < LO || v > HI) continue;
+      let j = -1;
+      for (let n = 0; n < rest.length && j < 0; n++){ const c = rest[(turn + n) % rest.length], w = ab[c] - dir; if (w >= LO && w <= HI) j = c; }
+      if (j < 0) return moved;
+      const now = overallFrom(ab, pi, s + dir * W[k][pi], tot)[0];
+      if ((now - target) * dir > 0) continue;
+      ab[k] = v; ab[j] -= dir; turn++; s += dir * W[k][pi]; cur = now; moved = true;
+      if (cur === target) return true;
+    }
+    return moved;
+  };
+  while (cur !== target){
+    if (pass(KEYS[pi].main)) continue;
+    if (trade()) continue;
+    if (!pass(KEYS[pi].rest)) break;
+  }
+  return cur;
+}
+
+// ---------- loading ----------
+let db = null;   // { name, sample, head, raw, players:[{off,id,name,pos,age,wf,ab,o0,fine}] }
+
+async function inflate(bytes){
+  const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function deflate(bytes){
+  const s = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function recName(raw, off){
+  // the display name is the last non-empty text in the record
+  let end = off + REC;
+  while (end > off + 70 && raw[end - 1] === 0) end--;
+  let start = end;
+  while (start > off + 70 && raw[start - 1] !== 0) start--;
+  return new TextDecoder("utf-8").decode(raw.subarray(start, end));
+}
+function measure(p){
+  const r = overallFrom(p.ab, p.pos, weighted(p.ab, p.pos, p.wf), sum20(p.ab));
+  p.o0 = r[0]; p.fine = r[0] - 0.5 + r[1];
+}
+async function parsePlayerBin(file, label){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  if (buf.length < 16 || String.fromCharCode(...buf.subarray(3, 8)) !== "WESYS")
+    throw new Error("This is not a Player.bin from a PES 2021 based game. Look for common/etc/pesdb/Player.bin in your patch.");
+  let raw;
+  try { raw = await inflate(buf.subarray(16)); }
+  catch (e){ throw new Error("The file starts like a Player.bin but its data could not be unpacked. It may be damaged."); }
+  if (raw.length === 0 || raw.length % REC !== 0)
+    throw new Error("This Player.bin has a different record size, so it comes from another PES version. Ratings Lab reads PES 2021 based games only.");
+  const players = [];
+  for (let off = 0; off < raw.length; off += REC){
+    const pos = getBits(raw, off, BIT_POS, 4);
+    if (pos > 12) continue;
+    const ab = BITS.map(b => getBits(raw, off, b, 6) + 40);
+    const p = { off, id: new DataView(raw.buffer, off + 8, 4).getUint32(0, true), name: recName(raw, off), pos,
+                age: getBits(raw, off, BIT_AGE, 6) + 15, wf: getBits(raw, off, BIT_WEAK_ACC, 2) + 1, ab };
+    measure(p); players.push(p);
+  }
+  return { name: label || file.name, sample: false, head: buf.slice(0, 16), raw, players, orig: buf };
+}
+
+function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function gauss(r){ return Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.283185307 * r()); }
+function samplePlayers(){
+  const r = rng(2027), A = ["Ar","Bel","Cor","Dan","El","Fa","Gar","Hal","Is","Jor","Kel","Lom","Mar","Nor","Os","Per","Quin","Ros","Sal","Tor","Ul","Var","Wes","Yan","Zel"], B = ["an","ek","io","ard","as","en","ic","on","us","ey","ov","er"];
+  const share = [9,16,7,7,8,12,5,5,7,5,5,3,11], bag = share.flatMap((n, i) => Array(n).fill(i));
+  const nm = () => A[Math.floor(r() * A.length)] + B[Math.floor(r() * B.length)];
+  const players = [];
+  for (let i = 0; i < 4000; i++){
+    const pos = bag[Math.floor(r() * bag.length)], q = gauss(r) * 6.5 - 1;
+    const ab = ABIL.map((_, k) => {
+      let v;
+      if (pos === 0) v = k >= 20 ? 68 + q : (k === 13 || k === 14 ? 66 + q : 48);
+      else v = k >= 20 ? 40 : 60 + q + (W[k][pos] > 0 ? 5 + W[k][pos] / 4 : -5);
+      return Math.max(40, Math.min(99, Math.round(v + gauss(r) * 4)));
+    });
+    const p = { off: -1, id: 900000 + i, name: nm()[0] + ". " + nm() + (r() < .3 ? nm().toLowerCase() : ""), pos,
+                age: Math.max(16, Math.min(40, Math.round(26 + gauss(r) * 4.5))), wf: 1 + Math.floor(r() * 4), ab };
+    measure(p); players.push(p);
+  }
+  return { name: "Sample players (made up)", sample: true, head: null, raw: null, players };
+}
+
+// ---------- finding the game's files (File System Access API: Chrome, Edge) ----------
+const DB_PATH = ["common", "etc", "pesdb"], BACKUP = "Player.bin.before-ratings-lab";
+let game = null;   // { dirName, copies:[{label, dir, file}], at }
+const missing = e => e.name === "NotFoundError" || e.name === "TypeMismatchError";
+async function sub(dir, parts){
+  try { for (const p of parts) dir = await dir.getDirectoryHandle(p); return dir; }
+  catch (e){ if (missing(e)) return null; throw e; }
+}
+async function fileIn(dir, name){
+  try { return await dir.getFileHandle(name); }
+  catch (e){ if (missing(e)) return null; throw e; }
+}
+async function childDirs(dir){ const out = []; for await (const h of dir.values()) if (h.kind === "directory") out.push(h); return out; }
+async function copyAt(root, label){
+  const dir = await sub(root, DB_PATH); if (!dir) return null;
+  const file = await fileIn(dir, "Player.bin"); return file ? { label, dir, file } : null;
+}
+// cpk.root lines of sider.ini that are switched on, in order. The game reads a file from the first root that has it.
+function siderRoots(text){
+  const roots = [];
+  for (const line of text.split(/\r?\n/)){
+    const m = /^\s*cpk\.root\s*=\s*"?([^"]+?)"?\s*$/.exec(line);
+    if (m) roots.push(m[1].replace(/^\.[\\/]/, "").split(/[\\/]/).filter(Boolean));
+  }
+  return roots;
+}
+async function detect(dir){
+  const copies = [];
+  const here = await fileIn(dir, "Player.bin");
+  if (here) copies.push({ label: dir.name + "/Player.bin", dir, file: here });
+  const own = await copyAt(dir, dir.name); if (own) copies.push(own);
+  const places = [dir, ...await childDirs(dir)];
+  for (const place of places){
+    const ini = await fileIn(place, "sider.ini"); if (!ini) continue;
+    for (const parts of siderRoots(await (await ini.getFile()).text())){
+      if (/^[A-Za-z]:$/.test(parts[0])) continue;               // a root on another drive cannot be reached from here
+      const root = await sub(place, parts); if (!root) continue;
+      const c = await copyAt(root, parts[parts.length - 1]); if (c) copies.push(c);
+    }
+    break;
+  }
+  if (!copies.length) for (const place of places){              // no sider.ini, or none of its roots has the file
+    const live = await sub(place, ["livecpk"]); if (!live) continue;
+    for (const root of await childDirs(live)){ const c = await copyAt(root, root.name); if (c) copies.push(c); }
+  }
+  if (!copies.length) throw new Error("No loose Player.bin was found in “" + dir.name + "”. Your patch may keep it inside a .cpk file. Extract common/etc/pesdb/Player.bin from it and load that by hand.");
+  copies[0].label += " (the one the game reads)";
+  return { dirName: dir.name, copies, at: 0 };
+}
+async function openCopy(i){
+  game.at = i; const c = game.copies[i];
+  const d = await parsePlayerBin(await c.file.getFile(), c.label.replace(" (the one the game reads)", "") + "/Player.bin");
+  d.copy = c; use(d);
+  $("restore").hidden = !(await fileIn(c.dir, BACKUP));
+}
+async function openGame(dir){
+  showErr(""); showOk("");
+  try {
+    game = await detect(dir);
+    $("copies").replaceChildren(...game.copies.map((c, i) => { const o = el("option", c.label); o.value = i; return o; }));
+    $("found").hidden = false;
+    await openCopy(0);
+    remember(dir);
+  } catch (e){ showErr(e.message); }
+}
+async function writeFile(dir, name, bytes){
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(bytes); await w.close();
+}
+async function saveIntoGame(){
+  const c = db.copy, out = await buildPlayerBin();
+  if (!(await fileIn(c.dir, BACKUP))) await writeFile(c.dir, BACKUP, db.orig);   // the first original is the one kept
+  await writeFile(c.dir, "Player.bin", out);
+  const n = db.players.filter(p => p.ab1).length;
+  await openCopy(game.at);
+  showOk(`Saved. ${nf(n)} players have new ratings in ${c.label}. Your original is beside it as ${BACKUP}.`);
+}
+async function restoreOriginal(){
+  const c = db.copy, b = await fileIn(c.dir, BACKUP);
+  await writeFile(c.dir, "Player.bin", new Uint8Array(await (await b.getFile()).arrayBuffer()));
+  await openCopy(game.at);
+  showOk("The original Player.bin is back in " + c.label + ".");
+}
+// remember the game folder between visits (the browser asks for permission again)
+function idb(mode, fn){
+  return new Promise((res, rej) => {
+    const open = indexedDB.open("ratings-lab", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("kv");
+    open.onerror = () => rej(open.error);
+    open.onsuccess = () => { const rq = fn(open.result.transaction("kv", mode).objectStore("kv")); rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); };
+  });
+}
+function remember(dir){ idb("readwrite", s => s.put(dir, "game")).catch(() => {}); }
+
+// ---------- settings ----------
+const fresh = () => ({ mean: null, sd: null, floor: null, ceil: null, eq: EQ_AT.map(() => 0), pos: POS.map(() => 0), on: POS.map(() => true), jit: 0, seed: 1, ageMin: 15, ageMax: 60 });
+let S = fresh();
+let view = { sort: "after", q: "" };
+let R = null;    // last result
+
+const PRESETS = [
+  ["As it is", () => {}],
+  ["Tighter pack", (s, b) => { s.sd = b.sd * 0.75; }],
+  ["Bigger gap", (s, b) => { s.sd = b.sd * 1.25; }],
+  ["Rare stars", (s) => { s.eq = [0,0,0,0,0,-1,-2,-3,-4,-5]; }],
+  ["Stronger squads", (s) => { s.eq = [4,4,3,2,1,0,0,0,0,0]; }],
+  ["Everyone up 3", (s, b) => { s.mean = b.mean + 3; s.floor = Math.min(80, b.min + 3); s.ceil = Math.min(99, b.max + 3); }],
+  ["Fresh pecking order", (s) => { s.jit = 2; s.seed = 1 + Math.floor(Math.random() * 9999); }],
+];
+
+// ---------- the tuning maths ----------
+function stats(vals){
+  const n = vals.length; if (!n) return { n: 0, mean: 0, sd: 0, min: 0, max: 0, median: 0 };
+  let sum = 0, min = Infinity, max = -Infinity;
+  for (const v of vals){ sum += v; if (v < min) min = v; if (v > max) max = v; }
+  const mean = sum / n; let q = 0;
+  for (const v of vals) q += (v - mean) * (v - mean);
+  const sorted = Float64Array.from(vals).sort();
+  return { n, mean, sd: Math.sqrt(q / n), min, max, median: sorted[n >> 1] };
+}
+const inScope = p => S.on[p.pos] && p.age >= S.ageMin && p.age <= S.ageMax;
+
+// Bends the rating scale so the selection reaches the wanted floor, ceiling, average and spread while
+// keeping everyone in the same order: y = logistic(k * logit(x) + c) on the 0..1 scale between lowest and highest.
+function solveWarp(scope, want){
+  let lo = Infinity, hi = -Infinity;
+  for (const p of scope){ if (p.fine < lo) lo = p.fine; if (p.fine > hi) hi = p.fine; }
+  if (!(hi > lo)) return x => x;
+  const B = 400, cnt = new Float64Array(B), lg = new Float64Array(B);
+  for (const p of scope) cnt[Math.min(B - 1, Math.floor((p.fine - lo) / (hi - lo) * B))]++;
+  for (let i = 0; i < B; i++){ const u = (i + 0.5) / B; lg[i] = Math.log(u / (1 - u)); }
+  const F = want.floor - 0.5, C = want.ceil + 0.49, n = scope.length;
+  const run = (k, c) => {
+    let sum = 0, sq = 0;
+    for (let i = 0; i < B; i++){ if (!cnt[i]) continue; const y = F + (C - F) / (1 + Math.exp(-(k * lg[i] + c))); sum += cnt[i] * y; sq += cnt[i] * y * y; }
+    const m = sum / n; return [m, Math.sqrt(Math.max(0, sq / n - m * m))];
+  };
+  const fitC = k => { let a = -14, b = 14; for (let i = 0; i < 40; i++){ const c = (a + b) / 2; if (run(k, c)[0] < want.mean) a = c; else b = c; } return (a + b) / 2; };
+  let ka = Math.log(0.03), kb = Math.log(12), k = 1, c = 0;
+  for (let i = 0; i < 40; i++){ k = Math.exp((ka + kb) / 2); c = fitC(k); if (run(k, c)[1] < want.sd) ka = Math.log(k); else kb = Math.log(k); }
+  return x => {
+    const u = Math.min(1 - 1e-9, Math.max(1e-9, (x - lo) / (hi - lo)));
+    return F + (C - F) / (1 + Math.exp(-(k * Math.log(u / (1 - u)) + c)));
+  };
+}
+function eqAt(o){
+  if (o <= EQ_AT[0]) return S.eq[0];
+  for (let i = 1; i < EQ_AT.length; i++) if (o <= EQ_AT[i]){ const t = (o - EQ_AT[i - 1]) / (EQ_AT[i] - EQ_AT[i - 1]); return S.eq[i - 1] * (1 - t) + S.eq[i] * t; }
+  return S.eq[EQ_AT.length - 1];
+}
+function compute(){
+  const scope = db.players.filter(inScope);
+  const before = stats(scope.map(p => p.o0));
+  const shaped = S.mean !== null || S.sd !== null || S.floor !== null || S.ceil !== null;
+  const want = { mean: S.mean ?? before.mean, sd: S.sd ?? before.sd, floor: S.floor ?? before.min, ceil: S.ceil ?? before.max };
+  if (want.ceil <= want.floor) want.ceil = want.floor + 1;
+  const warp = shaped && scope.length ? solveWarp(scope, want) : x => x;
+  const lim = shaped ? [Math.max(LO, want.floor), Math.min(HI, want.ceil)] : [LO, HI];
+  let missed = 0;
+  for (const p of db.players){
+    p.ab1 = null; p.o1 = p.o0;
+    if (!inScope(p)) continue;
+    let t = warp(p.fine) + eqAt(p.o0) + S.pos[p.pos];
+    if (S.jit > 0) t += S.jit * gauss(rng((Math.imul(p.id, 2654435761) ^ Math.imul(S.seed, 40503)) >>> 0));
+    t = Math.max(lim[0], Math.min(lim[1], Math.round(t)));
+    if (t === p.o0) continue;
+    const ab = p.ab.slice();
+    p.o1 = retarget(ab, p.pos, p.wf, t); p.ab1 = ab;
+    if (p.o1 !== t) missed++;
+  }
+  return { scope, before, after: stats(scope.map(p => p.o1)), want, missed };
+}
+
+// ---------- drawing ----------
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const f1 = v => v.toFixed(1), nf = v => v.toLocaleString("en");
+const diffCls = d => d > 0 ? "up" : d < 0 ? "down" : "";
+const signed = d => (d > 0 ? "+" : "") + d;
+
+function drawTiles(){
+  const b = R.before, a = R.after, cnt = (k, t) => R.scope.reduce((n, p) => n + (p[k] >= t ? 1 : 0), 0);
+  const items = [["Average", f1(a.mean), f1(b.mean)], ["Spread", f1(a.sd), f1(b.sd)], ["Lowest", a.min, b.min], ["Highest", a.max, b.max],
+                 ["Rated 80+", nf(cnt("o1", 80)), nf(cnt("o0", 80))], ["Rated 90+", nf(cnt("o1", 90)), nf(cnt("o0", 90))]];
+  $("tiles").replaceChildren(...items.map(([k, v, was]) => {
+    const t = el("div", undefined, "tile"); t.append(el("div", k, "k"), el("div", String(v), "v"), el("div", String(v) === String(was) ? "no change" : "was " + was, "was")); return t;
+  }));
+}
+function drawHist(){
+  const h0 = new Array(60).fill(0), h1 = new Array(60).fill(0);
+  for (const p of R.scope){ h0[Math.min(59, p.o0 - 40)]++; h1[Math.min(59, p.o1 - 40)]++; }
+  const top = Math.max(1, ...h0, ...h1), Wd = 900, Ht = 340, L = 44, Bm = 28, T = 8, bw = (Wd - L - 8) / 60, y = v => T + (Ht - T - Bm) * (1 - v / top);
+  const step = Math.pow(10, Math.floor(Math.log10(top))) * (top / Math.pow(10, Math.floor(Math.log10(top))) >= 5 ? 2 : top / Math.pow(10, Math.floor(Math.log10(top))) >= 2 ? 1 : 0.5) || 1;
+  let s = `<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="Number of players at each rating, now and after your changes">`;
+  for (let g = 0; g <= top; g += step) s += `<line x1="${L}" x2="${Wd - 8}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(g) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${Math.round(g)}</text>`;
+  for (let i = 0; i < 60; i++){
+    const x = L + i * bw;
+    s += `<rect x="${x + 1}" y="${y(h0[i])}" width="${bw - 2}" height="${Ht - Bm - y(h0[i])}" fill="var(--before)" opacity=".55"/>`;
+    s += `<rect x="${x + bw * .25}" y="${y(h1[i])}" width="${bw * .5}" height="${Ht - Bm - y(h1[i])}" fill="var(--gold)"/>`;
+    s += `<rect class="hit" data-i="${i}" x="${x}" y="${T}" width="${bw}" height="${Ht - T - Bm}" fill="transparent"/>`;
+    if ((i + 40) % 5 === 0) s += `<text x="${x + bw / 2}" y="${Ht - 8}" text-anchor="middle" font-size="12" fill="var(--mute)">${i + 40}</text>`;
+  }
+  $("hist").innerHTML = s + "</svg>";
+  $("hist").onpointermove = e => { const i = e.target.dataset && e.target.dataset.i; $("hover").textContent = i === undefined ? "" : `Rated ${+i + 40}: ${nf(h0[i])} now, ${nf(h1[i])} after`; };
+  $("chartTitle").textContent = "Players at each rating" + (R.scope.length < db.players.length ? " (selected players only)" : "");
+}
+function drawNotes(){
+  const sc = R.scope, up = sc.filter(p => p.o1 > p.o0).length, dn = sc.filter(p => p.o1 < p.o0).length, out = db.players.length - sc.length;
+  const notes = [];
+  if (!up && !dn) notes.push("Nothing is changed yet. Move a fader, or pick a starting point.");
+  else {
+    notes.push(`${nf(up + dn)} of ${nf(sc.length)} players get a new rating: ${nf(up)} go up, ${nf(dn)} go down.`);
+    const best0 = sc.reduce((a, p) => p.o0 > a.o0 ? p : a, sc[0]), best1 = sc.reduce((a, p) => p.o1 > a.o1 ? p : a, sc[0]);
+    notes.push(best0 === best1 ? `${best1.name} stays the best player, ${best0.o0 === best1.o1 ? "still rated " + best1.o1 : "now rated " + best1.o1 + " (was " + best0.o0 + ")"}.` : `${best1.name} (${best1.o1}) takes over from ${best0.name} as the best player.`);
+    const gap = k => { const v = sc.map(p => p[k]).sort((a, b) => b - a), n = Math.max(1, Math.round(v.length / 100)); return v.slice(0, n).reduce((a, b) => a + b, 0) / n - v[v.length >> 1]; };
+    notes.push(`The best 1% sit ${f1(gap("o1"))} points above the middle player (was ${f1(gap("o0"))}).`);
+    if (Math.abs(R.after.mean - R.want.mean) > 0.35 && S.mean !== null) notes.push(`The average landed on ${f1(R.after.mean)}, not ${f1(R.want.mean)}. That mix of average, spread and limits cannot all be met at once.`);
+    if (Math.abs(R.after.sd - R.want.sd) > 0.35 && S.sd !== null) notes.push(`The spread landed on ${f1(R.after.sd)}, not ${f1(R.want.sd)}. Widen the gap between lowest and highest to allow more.`);
+  }
+  if (R.missed) notes.push(`${nf(R.missed)} players stopped short of their new rating because their abilities ran into the 40 or 99 limit.`);
+  if (out) notes.push(`${nf(out)} players are outside your selection and keep their rating.`);
+  $("notes").replaceChildren(...notes.map(t => el("li", t)));
+}
+function groupRow(label, ps){
+  const tr = el("tr"); tr.append(el("td", label));
+  if (!ps.length){ tr.append(el("td", "0"), el("td", ""), el("td", ""), el("td", "")); return tr; }
+  const a0 = ps.reduce((s, p) => s + p.o0, 0) / ps.length, a1 = ps.reduce((s, p) => s + p.o1, 0) / ps.length;
+  const d = el("td", (a1 - a0 >= 0.05 ? "+" : "") + f1(a1 - a0), diffCls(Math.round((a1 - a0) * 10)));
+  tr.append(el("td", nf(ps.length)), el("td", f1(a0)), el("td", f1(a1)), d);
+  return tr;
+}
+function headRow(cols){ const tr = el("tr"); cols.forEach((c, i) => tr.append(el("th", c, i ? "" : "l"))); return tr; }
+function drawPos(){
+  const rows = POS.map((name, pi) => {
+    const tr = groupRow(name, db.players.filter(p => p.pos === pi));
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = S.on[pi]; cb.id = "on" + pi; cb.setAttribute("aria-label", "Change " + name);
+    cb.onchange = () => { S.on[pi] = cb.checked; refresh(); };
+    const first = tr.firstChild; first.textContent = ""; const lab = el("label"); lab.className = "row"; lab.append(cb, el("b", name)); first.append(lab);
+    const st = el("span", undefined, "step"), minus = el("button", "−"), plus = el("button", "+"), val = el("b", signed(S.pos[pi]));
+    minus.setAttribute("aria-label", name + " down one"); plus.setAttribute("aria-label", name + " up one");
+    minus.onclick = () => { S.pos[pi] = Math.max(-10, S.pos[pi] - 1); refresh(); };
+    plus.onclick = () => { S.pos[pi] = Math.min(10, S.pos[pi] + 1); refresh(); };
+    st.append(minus, val, plus); const td = el("td"); td.append(st); tr.append(td);
+    return tr;
+  });
+  $("posT").replaceChildren(headRow(["Position", "Players", "Avg now", "Avg after", "Change", "Trim"]), ...rows);
+  const bands = [["20 and under", 0, 20], ["21 to 24", 21, 24], ["25 to 29", 25, 29], ["30 to 33", 30, 33], ["34 and over", 34, 99]];
+  $("ageT").replaceChildren(headRow(["Age", "Players", "Avg now", "Avg after", "Change"]), ...bands.map(([l, a, b]) => groupRow(l, db.players.filter(p => p.age >= a && p.age <= b))));
+}
+function drawPlayers(){
+  const q = view.q.trim().toLowerCase();
+  let list = q ? db.players.filter(p => p.name.toLowerCase().includes(q)) : db.players.slice();
+  const key = { after: p => -p.o1, rise: p => p.o0 - p.o1, fall: p => p.o1 - p.o0 }[view.sort];
+  list.sort((a, b) => key(a) - key(b) || b.o0 - a.o0 || a.id - b.id);
+  const shown = list.slice(0, 60);
+  $("plT").replaceChildren(headRow(["Player", "Pos", "Age", "Now", "After", "Change"]), ...shown.map(p => {
+    const tr = el("tr"); tr.append(el("td", p.name), el("td", POS[p.pos]), el("td", p.age), el("td", p.o0), el("td", p.o1), el("td", p.o1 === p.o0 ? "" : signed(p.o1 - p.o0), diffCls(p.o1 - p.o0))); return tr;
+  }));
+  $("plNote").textContent = list.length > shown.length ? `Showing ${shown.length} of ${nf(list.length)}. Search to find a player.` : list.length ? "" : "No player with that name.";
+}
+function drawControls(){
+  const b = R.before, set = (id, v, txt) => { $(id).value = v; $(id + "O").textContent = txt; };
+  set("mean", S.mean ?? b.mean, f1(S.mean ?? b.mean)); set("sd", S.sd ?? b.sd, f1(S.sd ?? b.sd));
+  set("floor", S.floor ?? b.min, String(S.floor ?? b.min)); set("ceil", S.ceil ?? b.max, String(S.ceil ?? b.max));
+  set("jit", S.jit, S.jit ? "±" + f1(S.jit) : "off"); $("seedO").textContent = S.seed;
+  S.eq.forEach((v, i) => { $("eq" + i).value = v; $("eqO" + i).textContent = signed(v); });
+  $("ageMin").value = S.ageMin; $("ageMax").value = S.ageMax;
+  if (document.activeElement !== $("recipe")) $("recipe").value = JSON.stringify(S);
+  const changed = db.players.some(p => p.ab1);
+  $("dl").disabled = db.sample || !changed; $("csv").disabled = !changed;
+  $("save").hidden = !db.copy; $("save").disabled = !changed; if (!db.copy) $("restore").hidden = true;
+  $("dlNote").textContent = db.sample ? "These are made-up players. Load your own Player.bin to make a file for your game." : changed ? "" : "Change something first.";
+}
+let queued = false;
+function refresh(){
+  if (!db || queued) return; queued = true;
+  requestAnimationFrame(() => { queued = false; R = compute(); drawControls(); drawTiles(); drawHist(); drawNotes(); drawPos(); drawPlayers(); });
+}
+
+// ---------- saving ----------
+async function saveFile(filename, bytes, type){
+  const blob = new Blob([bytes], { type });
+  const cap = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
+  if (cap){ await cap.save({ filename, data: blob }); return; }
+  const a = el("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function buildPlayerBin(){
+  const raw = db.raw.slice();
+  for (const p of db.players){
+    if (!p.ab1) continue;
+    for (let k = 0; k < 25; k++) if (p.ab1[k] !== p.ab[k]) setBits(raw, p.off, BITS[k], 6, p.ab1[k] - 40);
+  }
+  const comp = await deflate(raw), out = new Uint8Array(16 + comp.length);
+  out.set(db.head); out.set(comp, 16);
+  const dv = new DataView(out.buffer); dv.setUint32(8, comp.length, true); dv.setUint32(12, raw.length, true);
+  return out;
+}
+function buildCsv(){
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const rows = ["id,name,position,age,now,after," + ABIL.map(q).join(",")];
+  for (const p of db.players) if (p.ab1) rows.push([p.id, q(p.name), POS[p.pos], p.age, p.o0, p.o1, ...p.ab1.map((v, k) => v === p.ab[k] ? "" : p.ab[k] + ">" + v)].join(","));
+  return rows.join("\r\n");
+}
+function applyRecipe(o){
+  const n = fresh(), num = (v, a, b) => typeof v === "number" && isFinite(v) ? Math.max(a, Math.min(b, v)) : null;
+  n.mean = num(o.mean, 40, 99); n.sd = num(o.sd, 0.5, 20); n.floor = num(o.floor, 40, 98); n.ceil = num(o.ceil, 41, 99);
+  if (Array.isArray(o.eq)) n.eq = n.eq.map((_, i) => num(o.eq[i], -10, 10) ?? 0);
+  if (Array.isArray(o.pos)) n.pos = n.pos.map((_, i) => Math.round(num(o.pos[i], -10, 10) ?? 0));
+  if (Array.isArray(o.on)) n.on = n.on.map((_, i) => o.on[i] !== false);
+  n.jit = num(o.jit, 0, 4) ?? 0; n.seed = Math.round(num(o.seed, 1, 99999) ?? 1);
+  n.ageMin = Math.round(num(o.ageMin, 15, 60) ?? 15); n.ageMax = Math.round(num(o.ageMax, 15, 60) ?? 60);
+  S = n;
+}
+
+// ---------- wiring ----------
+function showErr(msg){ $("err").hidden = !msg; $("err").textContent = msg || ""; }
+function showOk(msg){ $("ok").hidden = !msg; $("ok").textContent = msg || ""; }
+function use(d){ db = d; S = fresh(); view.q = ""; $("q").value = ""; $("status").textContent = `${d.name}: ${nf(d.players.length)} players`; showErr(""); refresh(); }
+async function loadFile(file){
+  showOk(""); $("found").hidden = true; game = null;
+  try { use(await parsePlayerBin(file)); }
+  catch (e){ showErr(e.message); }
+}
+$("pick").onclick = () => $("file").click();
+$("file").onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ""; };
+$("sample").onclick = () => { showOk(""); $("found").hidden = true; game = null; use(samplePlayers()); };
+const guard = fn => async () => { try { await fn(); } catch (e){ if (e.name !== "AbortError") showErr(e.name === "NoModificationAllowedError" || e.name === "InvalidStateError" ? "The file could not be written. Close the game and try again." : e.message); } };
+if (window.showDirectoryPicker){
+  $("find").hidden = false; $("findHelp").hidden = false;
+  $("find").onclick = guard(async () => openGame(await showDirectoryPicker({ id: "game", mode: "readwrite" })));
+  idb("readonly", s => s.get("game")).then(dir => {
+    if (!dir) return;
+    const b = $("reopen"); b.textContent = "Open “" + dir.name + "” again"; b.hidden = false; $("found").hidden = false; $("copies").hidden = !game;
+    b.onclick = guard(async () => { if (await dir.requestPermission({ mode: "readwrite" }) === "granted"){ $("copies").hidden = false; b.hidden = true; await openGame(dir); } });
+  }).catch(() => {});
+}
+$("copies").onchange = guard(() => openCopy(+$("copies").value));
+$("save").onclick = guard(saveIntoGame);
+$("restore").onclick = guard(restoreOriginal);
+// install as an app (browsers that offer it), and work offline once visited
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); const b = $("install"); b.hidden = false; b.onclick = async () => { b.hidden = true; e.prompt(); }; });
+if ("serviceWorker" in navigator && location.protocol === "https:" || location.hostname === "localhost") navigator.serviceWorker.register("sw.js").catch(() => {});
+const drop = $("drop");
+addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+addEventListener("dragleave", () => drop.classList.remove("over"));
+addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+$("eq").replaceChildren(...EQ_AT.map((at, i) => {
+  const l = el("label"), b = el("b", "0"), inp = el("input"); b.id = "eqO" + i;
+  inp.type = "range"; inp.min = -10; inp.max = 10; inp.step = 1; inp.value = 0; inp.id = "eq" + i; inp.setAttribute("aria-label", "Players rated around " + at);
+  inp.oninput = () => { S.eq[i] = +inp.value; refresh(); };
+  l.append(b, inp, el("span", i === 0 ? "≤45" : i === EQ_AT.length - 1 ? "95+" : String(at))); return l;
+}));
+for (const id of ["mean", "sd", "floor", "ceil", "jit"]) $(id).oninput = e => {
+  S[id] = +e.target.value;
+  if (id === "floor" && S.floor >= (S.ceil ?? R.before.max)) S.ceil = Math.min(99, S.floor + 1);
+  if (id === "ceil" && S.ceil <= (S.floor ?? R.before.min)) S.floor = Math.max(40, S.ceil - 1);
+  refresh();
+};
+$("ageMin").onchange = e => { S.ageMin = Math.max(15, Math.min(60, +e.target.value || 15)); refresh(); };
+$("ageMax").onchange = e => { S.ageMax = Math.max(15, Math.min(60, +e.target.value || 60)); refresh(); };
+$("reroll").onclick = () => { S.seed = 1 + Math.floor(Math.random() * 9999); if (!S.jit) S.jit = 1; refresh(); };
+$("reset").onclick = () => { S = fresh(); refresh(); };
+$("presets").replaceChildren(...PRESETS.map(([name, fn]) => { const b = el("button", name, "chip"); b.onclick = () => { S = fresh(); R = compute(); fn(S, R.before); refresh(); }; return b; }));
+$("sorts").replaceChildren(...[["after", "Best after"], ["rise", "Biggest rise"], ["fall", "Biggest drop"]].map(([k, name]) => { const b = el("button", name, "chip"); b.onclick = () => { view.sort = k; drawPlayers(); }; return b; }));
+$("q").oninput = e => { view.q = e.target.value; drawPlayers(); };
+$("dl").onclick = async () => { try { await saveFile("Player.bin", await buildPlayerBin(), "application/octet-stream"); } catch (e){ showErr("The file could not be saved: " + e.message); } };
+$("csv").onclick = async () => { try { await saveFile("ratings-lab-changes.csv", buildCsv(), "text/csv"); } catch (e){ showErr("The file could not be saved: " + e.message); } };
+$("copyRecipe").onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(S)); $("recipeMsg").textContent = "Copied."; } catch (e){ $("recipe").select(); $("recipeMsg").textContent = "Select the text and copy it."; } };
+$("applyRecipe").onclick = () => { try { applyRecipe(JSON.parse($("recipe").value)); $("recipeMsg").textContent = "Applied."; refresh(); } catch (e){ $("recipeMsg").textContent = "That is not a recipe."; } };
+
+// a republish reloads the page: keep the settings (the loaded file cannot be kept)
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => S);
+const start = saved => { use(samplePlayers()); if (saved && saved.eq){ applyRecipe(saved); refresh(); } };
+if (hot && hot.ready) hot.ready(start); else start(null);
+</script>
+</body></html>
