@@ -93,6 +93,9 @@ textarea{width:100%;min-height:70px;padding:8px 10px;font:14px ui-monospace,Cons
 .foot{font-size:15px;color:var(--mute);max-width:80ch;display:grid;gap:8px}
 @media(prefers-reduced-motion:no-preference){.chart rect{transition:height .12s,y .12s}}
 .small{font-size:15px;margin-top:10px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:22px;width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}
+dialog[open]{display:grid;gap:14px}
+dialog::backdrop{background:#000a}
 .hint{border-left:5px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);padding:10px 12px;border-radius:8px;font-weight:600}
 .loaded .top .lede{display:none}.loaded .top{padding-block:14px}.loaded h1{font-size:28px;margin:0}.loaded .load{margin-top:10px}
 .status{font-weight:600;margin-top:12px}
@@ -275,6 +278,18 @@ tr.sel td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
 </section>
 
 </div></main>
+
+<dialog id="review" aria-labelledby="revTitle">
+  <h2 id="revTitle">Review before saving</h2>
+  <p id="revWhere"></p>
+  <div class="scroll"><table id="revNums"></table></div>
+  <div class="grid2">
+    <div><h3>Biggest rises</h3><div class="scroll"><table id="revUp"></table></div></div>
+    <div><h3>Biggest drops</h3><div class="scroll"><table id="revDown"></table></div></div>
+  </div>
+  <ul class="notes" id="revNotes"></ul>
+  <div class="row" style="justify-content:flex-end"><button id="revBack">Go back</button><button class="primary" id="revGo"></button></div>
+</dialog>
 
 <script>
 "use strict";
@@ -1063,6 +1078,32 @@ function applyRecipe(o){
   if (o.fix && typeof o.fix === "object") for (const [id, v] of Object.entries(o.fix).slice(0, 5000)) if (/^\d+$/.test(id)) { if (v === "lock") n.fix[id] = "lock"; else if (num(v, 40, 99) !== null) n.fix[id] = Math.round(v); }
   S = n;
 }
+// Nothing is written or downloaded until the person has seen what will change and confirmed it.
+function review(where, goLabel){
+  const all = pool(), ch = db.players.filter(p => p.ab1), b = stats(all.map(p => p.o0)), a = stats(all.map(p => p.o1));
+  const cnt = (k, t) => all.reduce((n, p) => n + (p[k] >= t ? 1 : 0), 0), row = (k, x, y) => { const tr = el("tr"); tr.append(el("td", k), el("td", String(x)), el("td", String(y))); return tr; };
+  $("revWhere").textContent = where;
+  $("revNums").replaceChildren(headRow(["", "Now", "After"]), row("Average", f1(b.mean), f1(a.mean)), row("Spread", f1(b.sd), f1(a.sd)), row("Lowest", b.min, a.min), row("Highest", b.max, a.max),
+    row("Rated 80 and over", nf(cnt("o0", 80)), nf(cnt("o1", 80))), row("Rated 90 and over", nf(cnt("o0", 90)), nf(cnt("o1", 90))));
+  const list = (id, sorted) => $(id).replaceChildren(...sorted.slice(0, 6).map(p => { const tr = el("tr"); tr.append(el("td", p.name), el("td", POS[p.pos]), el("td", p.o0 + " → " + p.o1), el("td", signed(p.o1 - p.o0), diffCls(p.o1 - p.o0))); return tr; }));
+  list("revUp", ch.filter(p => p.o1 > p.o0).sort((x, y) => (y.o1 - y.o0) - (x.o1 - x.o0) || y.o1 - x.o1));
+  list("revDown", ch.filter(p => p.o1 < p.o0).sort((x, y) => (x.o1 - x.o0) - (y.o1 - y.o0) || y.o0 - x.o0));
+  const up = ch.filter(p => p.o1 > p.o0).length, notes = [`${nf(ch.length)} of ${nf(db.players.length)} players get a new rating: ${nf(up)} go up, ${nf(ch.length - up)} go down. Everyone else is written back exactly as he is.`];
+  const rules = S.rules.filter(r => r.on).length, fixes = Object.keys(S.fix).length, skipped = db.players.length - all.length;
+  if (rules) notes.push(`${rules} ${rules === 1 ? "rule is" : "rules are"} switched on.`);
+  if (fixes) notes.push(`${fixes} ${fixes === 1 ? "player has" : "players have"} a lock or an exact rating.`);
+  if (skipped) notes.push(`${nf(skipped)} players of classic teams are left out and stay as they are.`);
+  if (R.missed) notes.push(`${nf(R.missed)} players stopped short of their new rating because their abilities ran into the 40 or 99 limit.`);
+  notes.push("Only ability values change. Names, ages, positions, skills, looks and values are not touched.");
+  $("revNotes").replaceChildren(...notes.map(t => el("li", t)));
+  $("revGo").textContent = goLabel;
+  return new Promise(res => {
+    const d = $("review"), done = ok => { d.close(); d.onclose = null; res(ok); };
+    $("revGo").onclick = () => done(true); $("revBack").onclick = () => done(false); d.onclose = () => res(false);
+    d.showModal(); $("revBack").focus();
+  });
+}
+
 // recipes kept in this browser
 const keptAll = () => { try { return JSON.parse(localStorage.getItem("ratings-lab-recipes") || "{}"); } catch (e){ return {}; } };
 function drawKept(){
@@ -1107,7 +1148,10 @@ addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over
 addEventListener("dragleave", () => drop.classList.remove("over"));
 addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
 $("copies").onchange = guard(() => openCopy(+$("copies").value));
-$("save").onclick = guard(saveIntoGame);
+$("save").onclick = guard(async () => {
+  const c = db.copy, kept = await fileIn(c.dir, BACKUP);
+  if (await review(`This will replace Player.bin in “${c.label}”, the file your game reads. ` + (kept ? `Your original is already kept beside it as ${BACKUP} and stays untouched.` : `Your original will first be copied beside it as ${BACKUP}.`) + " Close the game before you confirm.", "Confirm and save into the game")) await saveIntoGame();
+});
 $("restore").onclick = guard(restoreOriginal);
 
 $("eq").replaceChildren(...EQ_AT.map((at, i) => {
@@ -1145,7 +1189,9 @@ $("pClub").onclick = () => { view.team = 0; drawPlayers(); };
 $("q").oninput = e => { view.q = e.target.value; drawPlayers(); };
 $("cq").oninput = e => { view.cq = e.target.value; drawClubs(); };
 $("cLeague").onchange = e => { view.cleague = e.target.value; drawClubs(); };
-$("dl").onclick = guard(async () => saveFile("Player.bin", await buildPlayerBin(), "application/octet-stream"));
+$("dl").onclick = guard(async () => {
+  if (await review("This makes a new Player.bin for you to download. Nothing in your game folder changes until you put the file there yourself.", "Confirm and download")) await saveFile("Player.bin", await buildPlayerBin(), "application/octet-stream");
+});
 $("csv").onclick = guard(async () => saveFile("ratings-lab-changes.csv", buildCsv(), "text/csv"));
 $("copyRecipe").onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(S)); $("recipeMsg").textContent = "Copied."; } catch (e){ $("recipe").select(); $("recipeMsg").textContent = "Select the text and copy it."; } };
 $("applyRecipe").onclick = () => { try { applyRecipe(JSON.parse($("recipe").value)); $("recipeMsg").textContent = "Applied."; changed(); } catch (e){ $("recipeMsg").textContent = "That is not a recipe."; } };

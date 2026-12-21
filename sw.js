@@ -1,5 +1,5 @@
 // Ratings Lab works offline after the first visit: its own files are kept for when there is no connection.
-const CACHE = "ratings-lab-7";
+const CACHE = "ratings-lab-8";
 const SHELL = ["./", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
