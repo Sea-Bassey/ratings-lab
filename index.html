@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ratings Lab</title>
+<meta name="description" content="Reshape how player ratings are spread across your whole game. A free browser tool for SP Football Life and other PES 2021 based games. Nothing is uploaded.">
+<meta property="og:title" content="Ratings Lab"><meta property="og:type" content="website"><meta property="og:url" content="https://sea-bassey.github.io/ratings-lab/">
+<meta property="og:description" content="Reshape how player ratings are spread across your whole game. Free, in your browser, nothing uploaded.">
+<meta property="og:image" content="https://sea-bassey.github.io/ratings-lab/docs/images/mix.png"><meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Ratings Lab is a tuning desk for the player ratings of PES 2021 based football games such as SP Football Life. You open your game folder or load Player.bin, reshape the spread of overall ratings with faders, a rating equaliser and stacked rules by position, age, club or league, check tiers, percentiles, clubs and single players, then save a new Player.bin. Green pitch colours with a gold accent. Also called a ratings tuner, ratings editor or database rebalancer.">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="theme-color" content="#1d6b3c">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -273,7 +277,7 @@ tr.sel td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
     <h2 style="color:var(--ink)">Good to know</h2>
     <p>Players you changed in the game's own Edit mode keep those edits, because the Edit file wins over Player.bin. A Master League that is already running keeps the ratings it started with. Start a new one to see the new ratings there.</p>
     <p>How it works: the game does not store an overall rating. It works it out from a player's abilities at his registered position. Ratings Lab picks a new overall for each player, then moves the abilities that count for his position one point at a time, the most important first, until the game's formula gives that number. Nothing else in the file is touched: names, ages, positions, skills, looks and values stay as they are. The club and league files are only read.</p>
-    <p>The overall formula is the PES 2021 one used by the FL2027-Toolkit transfer module, which came from LM AI Director. Ratings Lab is open source (MIT licence): <a href="https://github.com/Sea-Bassey/ratings-lab" style="color:inherit">github.com/Sea-Bassey/ratings-lab</a>.</p>
+    <p>The overall formula is the PES 2021 one used by the FL27-Toolkit transfer module, which came from LM AI Director. Ratings Lab is open source (MIT licence): <a href="https://github.com/Sea-Bassey/ratings-lab" style="color:inherit">github.com/Sea-Bassey/ratings-lab</a>.</p>
   </div>
 </section>
 
