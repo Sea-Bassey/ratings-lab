@@ -36,6 +36,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .top button.primary{background:var(--gold);color:#122018}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .status{font-weight:600}
+.found[hidden]{display:none}
 .found{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
 .found select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid #ffffff55;background:#ffffff14;color:inherit;max-width:100%}
 .found select option{color:#122018}
@@ -375,15 +376,18 @@ function samplePlayers(){
 // ---------- finding the game's files (File System Access API: Chrome, Edge) ----------
 const DB_PATH = ["common", "etc", "pesdb"], BACKUP = "Player.bin.before-ratings-lab";
 let game = null;   // { dirName, copies:[{label, dir, file}], at }
-const missing = e => e.name === "NotFoundError" || e.name === "TypeMismatchError";
+// Entries are found by listing the folder and comparing names without regard to case. Asking the browser
+// for a file by name is avoided: Chrome refuses some names outright, and names differ in case between patches.
+async function entry(dir, name, kind){
+  const want = name.toLowerCase();
+  for await (const h of dir.values()) if (h.kind === kind && h.name.toLowerCase() === want) return h;
+  return null;
+}
 async function sub(dir, parts){
-  try { for (const p of parts) dir = await dir.getDirectoryHandle(p); return dir; }
-  catch (e){ if (missing(e)) return null; throw e; }
+  for (const p of parts){ dir = await entry(dir, p, "directory"); if (!dir) return null; }
+  return dir;
 }
-async function fileIn(dir, name){
-  try { return await dir.getFileHandle(name); }
-  catch (e){ if (missing(e)) return null; throw e; }
-}
+const fileIn = (dir, name) => entry(dir, name, "file");
 async function childDirs(dir){ const out = []; for await (const h of dir.values()) if (h.kind === "directory") out.push(h); return out; }
 async function copyAt(root, label){
   const dir = await sub(root, DB_PATH); if (!dir) return null;
@@ -435,11 +439,13 @@ async function openGame(dir){
     $("found").hidden = false;
     await openCopy(0);
     remember(dir);
-  } catch (e){ showErr(e.message); }
+  } catch (e){ showErr(e.message); $("found").hidden = true; }
 }
 async function writeFile(dir, name, bytes){
-  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
-  await w.write(bytes); await w.close();
+  let fh = await fileIn(dir, name);
+  if (!fh) try { fh = await dir.getFileHandle(name, { create: true }); }
+  catch (e){ throw new Error("The browser would not create “" + name + "” in “" + dir.name + "” (" + e.message + ")"); }
+  const w = await fh.createWritable(); await w.write(bytes); await w.close();
 }
 async function saveIntoGame(){
   const c = db.copy, out = await buildPlayerBin();
