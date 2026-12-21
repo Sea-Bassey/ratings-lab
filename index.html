@@ -93,6 +93,7 @@ textarea{width:100%;min-height:70px;padding:8px 10px;font:14px ui-monospace,Cons
 .foot{font-size:15px;color:var(--mute);max-width:80ch;display:grid;gap:8px}
 @media(prefers-reduced-motion:no-preference){.chart rect{transition:height .12s,y .12s}}
 .small{font-size:15px;margin-top:10px}
+.loaded .top .lede{display:none}.loaded .top{padding-block:14px}.loaded h1{font-size:28px;margin:0}.loaded .load{margin-top:10px}
 .status{font-weight:600;margin-top:12px}
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
 .bar .tiles{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -111,7 +112,7 @@ textarea{width:100%;min-height:70px;padding:8px 10px;font:14px ui-monospace,Cons
 .rule{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .rule.off{border-left-color:var(--line);opacity:.65}
 .rule label{display:inline-flex;gap:6px;align-items:center;font-size:15px}
-.rule input[type=number]{width:58px;padding:0 6px}.rule select{max-width:150px}
+.rule input[type=number]{width:58px;padding:0 6px}.rule select{max-width:220px}
 .rule .hits{margin-left:auto;color:var(--mute);font-size:14px}
 select{font:16px Barlow,sans-serif;min-height:40px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:260px}
 .top select{border-color:#ffffff55;background:#ffffff14;color:inherit}.top select option{color:#122018}
@@ -478,6 +479,14 @@ async function addClubs(d, files){
   }
   for (const p of d.players) if (p.team) teams.get(p.team).players.push(p);
   for (const [id, t] of teams) if (!t.players.length) teams.delete(id);
+  // the game files give added leagues only a code ("FL_365"): show the strongest club beside it
+  for (const lg of leagues.values()){
+    lg.teams = lg.teams.filter(t => t.players.length);
+    if (!/^League /.test(lg.name) || !lg.teams.length) continue;
+    const top = lg.teams.reduce((a, t) => best11(t.players, "o0") > best11(a.players, "o0") ? t : a);
+    lg.name += " (" + top.name + ")";
+  }
+  for (const [k, lg] of leagues) if (!lg.teams.length) leagues.delete(k);
   d.teams = teams; d.leagues = leagues;
 }
 
@@ -759,7 +768,8 @@ function drawTabs(){
   }));
   for (const s of document.querySelectorAll("section[data-tab]")) s.hidden = s.dataset.tab !== view.tab;
 }
-function go(tab){ view.tab = tab; drawTabs(); drawTab(); }
+// a section is always drawn from a fresh result, so it never shows numbers from before the last change
+function go(tab){ view.tab = tab; refresh(); }
 
 function drawTiles(){
   const b = R.before, a = R.after, cnt = (k, t) => R.scope.reduce((n, p) => n + (p[k] >= t ? 1 : 0), 0);
@@ -1056,6 +1066,7 @@ function showErr(msg){ $("err").hidden = !msg; $("err").textContent = msg || "";
 function showOk(msg){ $("ok").hidden = !msg; $("ok").textContent = msg || ""; }
 function setStatus(){
   const clubs = db.teams.size ? `${nf(db.teams.size)} clubs` + (db.leagues.size ? `, ${nf(db.leagues.size)} leagues` : ", no league names") : "clubs and leagues not loaded";
+  document.body.classList.toggle("loaded", !db.sample);
   $("status").textContent = `${db.name}: ${nf(db.players.length)} players, ${clubs}.` + (db.sources && db.sources.length ? " Also read: " + db.sources.join(", ") + "." : "");
 }
 function use(d){
@@ -1130,6 +1141,7 @@ $("keep").onclick = () => {
   $("keepName").value = ""; drawKept();
 };
 drawKept();
+addEventListener("beforeunload", e => { if (db && !db.sample && db.players.some(p => p.ab1)) e.preventDefault(); });
 // install as an app (browsers that offer it), and work offline once visited
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); const b = $("install"); b.hidden = false; b.onclick = async () => { b.hidden = true; e.prompt(); }; });
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
