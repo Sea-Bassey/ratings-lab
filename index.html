@@ -47,6 +47,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:900px){.desk{grid-template-columns:1fr}}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}
 .controls{display:grid;gap:16px}
+.mix{display:grid;gap:16px}
+.mixTop{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+.mixCtl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.stack{display:grid;gap:16px}
+@media(max-width:1000px){.mixTop,.mixCtl{grid-template-columns:1fr}}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;font-size:15px}
 .fader{display:grid;gap:2px}
@@ -149,11 +154,13 @@ tr.sel td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
 
 <main class="band"><div class="wrap">
 
-<section data-tab="mix" class="desk">
-  <div class="controls">
-    <div class="panel">
-      <h3>Starting points</h3>
-      <div class="chips" id="presets"></div>
+<section data-tab="mix" class="mix">
+  <div class="row"><b>Starting points</b><span class="chips" id="presets"></span></div>
+  <div class="mixTop">
+    <div class="chart">
+      <h2 id="chartTitle">Players at each rating</h2>
+      <div id="hist"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--before)"></i>Now</span><span><i class="sw" style="background:var(--gold)"></i>After your changes</span><span id="hover"></span></div>
     </div>
     <div class="panel">
       <h3>Shape</h3>
@@ -162,11 +169,14 @@ tr.sel td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
       <div class="fader"><div class="head"><label for="floor">Lowest rating</label><output id="floorO"></output></div><input type="range" id="floor" min="40" max="80" step="1"></div>
       <div class="fader"><div class="head"><label for="ceil">Highest rating</label><output id="ceilO"></output></div><input type="range" id="ceil" min="60" max="99" step="1"><small>Lowest and highest are hard limits for the shape. Average and spread are targets; the tiles show what was reached. Players keep their order.</small></div>
     </div>
+  </div>
+  <div class="mixCtl">
     <div class="panel">
       <h3>Rating equaliser</h3>
       <p class="mute">Lift or cut players by the rating they have now. Each fader is a rating band.</p>
       <div class="eq" id="eq"></div>
     </div>
+    <div class="stack">
     <div class="panel">
       <h3>Shuffle</h3>
       <div class="fader"><div class="head"><label for="jit">Random movement</label><output id="jitO"></output></div><input type="range" id="jit" min="0" max="4" step="0.1" value="0"><small>Gives every player his own small push up or down, so the pecking order changes.</small></div>
@@ -177,12 +187,6 @@ tr.sel td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
       <div class="row"><label for="ageMin">Aged</label><input type="number" id="ageMin" min="15" max="60" value="15"><label for="ageMax">to</label><input type="number" id="ageMax" min="15" max="60" value="60"></div>
       <p class="mute">Positions are ticked in Breakdown. For anything finer (a club, a league, a rating band) add a rule in Rules.</p>
     </div>
-  </div>
-  <div class="right">
-    <div class="chart">
-      <h2 id="chartTitle">Players at each rating</h2>
-      <div id="hist"></div>
-      <div class="legend"><span><i class="sw" style="background:var(--before)"></i>Now</span><span><i class="sw" style="background:var(--gold)"></i>After your changes</span><span id="hover"></span></div>
     </div>
     <div class="panel">
       <h3>What this does</h3>
@@ -768,7 +772,7 @@ function drawTiles(){
 function drawHist(){
   const h0 = new Array(60).fill(0), h1 = new Array(60).fill(0);
   for (const p of R.scope){ h0[Math.min(59, p.o0 - 40)]++; h1[Math.min(59, p.o1 - 40)]++; }
-  const top = Math.max(1, ...h0, ...h1), Wd = 900, Ht = 340, L = 44, Bm = 28, T = 8, bw = (Wd - L - 8) / 60, y = v => T + (Ht - T - Bm) * (1 - v / top);
+  const top = Math.max(1, ...h0, ...h1), Wd = 900, Ht = 400, L = 44, Bm = 28, T = 8, bw = (Wd - L - 8) / 60, y = v => T + (Ht - T - Bm) * (1 - v / top);
   const mag = Math.pow(10, Math.floor(Math.log10(top))), lead = top / mag, step = Math.max(1, mag * (lead >= 5 ? 2 : lead >= 2 ? 1 : 0.5));
   let s = `<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="Number of players at each rating, now and after your changes">`;
   for (let g = 0; g <= top; g += step) s += `<line x1="${L}" x2="${Wd - 8}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(g) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${Math.round(g)}</text>`;
