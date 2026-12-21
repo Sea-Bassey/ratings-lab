@@ -11,6 +11,7 @@ A web app that reshapes how overall ratings are spread across the players of a P
 - **Mix**: set the average, spread, lowest and highest rating (players keep their order), a rating equaliser by band, a seeded shuffle, and ready-made starting points.
 - **Rules**: stacked rules that run after the shape. Each picks players by position, age, current rating, club or league and moves them, caps them, lifts them or sets them.
 - **Breakdown**: rating tiers, percentiles, positions (with trims), ages, leagues, and which abilities moved.
+- **Leave out classic teams**: a switch (on by default) keeps classic and legend sides, found by name, out of every number and never changes them.
 - **Clubs**: every club's best 11 and squad average, before and after. Jump to its players or add a rule for it.
 - **Players**: search and filter, see every ability before and after, lock a player or give him an exact rating.
 - **Save**: write into the game with a backup, or download; a CSV of every change; recipes (your settings as text) to share or keep. Undo and redo throughout.

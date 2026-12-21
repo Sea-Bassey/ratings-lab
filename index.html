@@ -93,6 +93,7 @@ textarea{width:100%;min-height:70px;padding:8px 10px;font:14px ui-monospace,Cons
 .foot{font-size:15px;color:var(--mute);max-width:80ch;display:grid;gap:8px}
 @media(prefers-reduced-motion:no-preference){.chart rect{transition:height .12s,y .12s}}
 .small{font-size:15px;margin-top:10px}
+.hint{border-left:5px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);padding:10px 12px;border-radius:8px;font-weight:600}
 .loaded .top .lede{display:none}.loaded .top{padding-block:14px}.loaded h1{font-size:28px;margin:0}.loaded .load{margin-top:10px}
 .status{font-weight:600;margin-top:12px}
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
@@ -149,7 +150,7 @@ tr.sel td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
   <div class="tiles" id="tiles"></div>
   <div class="navrow">
     <nav class="tabs" id="tabs" aria-label="Sections"></nav>
-    <span class="row"><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button><button id="reset">Reset everything</button></span>
+    <span class="row"><label class="row" id="classicRow" hidden><input type="checkbox" id="noClassic"><span id="classicLabel"></span></label><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button><button id="reset">Reset everything</button></span>
   </div>
 </div></div>
 
@@ -253,7 +254,7 @@ tr.sel td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
         <button id="csv">Download the list of changes (CSV)</button>
       </div>
       <div class="row"><button id="restore" hidden>Put the original Player.bin back</button></div>
-      <p class="mute" id="dlNote"></p>
+      <p class="hint" id="dlNote"></p>
       <p class="mute">Save into the game writes the new file where the game reads it and keeps your original beside it as <code>Player.bin.before-ratings-lab</code>. Close the game first. If you download instead, put the file at <code>common/etc/pesdb/Player.bin</code> inside your patch and keep a copy of the original.</p>
     </div>
     <div class="panel">
@@ -487,6 +488,7 @@ async function addClubs(d, files){
     lg.name += " (" + top.name + ")";
   }
   for (const [k, lg] of leagues) if (!lg.teams.length) leagues.delete(k);
+  for (const t of teams.values()) t.classic = CLASSIC.test(t.name);
   d.teams = teams; d.leagues = leagues;
 }
 
@@ -639,7 +641,7 @@ async function loadFiles(list){
 // ---------- settings ----------
 // rule = { on, pos: "any" | "def" | "mid" | "att" | 0..12, ageMin, ageMax, rMin, rMax, team: id | 0, league: key | "", op: "shift" | "max" | "min" | "set", val }
 // fix  = { playerId: "lock" | exact rating }
-const fresh = () => ({ mean: null, sd: null, floor: null, ceil: null, eq: EQ_AT.map(() => 0), pos: POS.map(() => 0), on: POS.map(() => true), jit: 0, seed: 1, ageMin: 15, ageMax: 60, rules: [], fix: {} });
+const fresh = () => ({ mean: null, sd: null, floor: null, ceil: null, eq: EQ_AT.map(() => 0), pos: POS.map(() => 0), on: POS.map(() => true), jit: 0, seed: 1, ageMin: 15, ageMax: 60, rules: [], fix: {}, noClassic: true });
 const freshRule = o => Object.assign({ on: true, pos: "any", ageMin: 15, ageMax: 60, rMin: 40, rMax: 99, team: 0, league: "", op: "shift", val: 1 }, o);
 const GROUPS = { def: [1, 2, 3], mid: [4, 5, 6, 7, 8], att: [9, 10, 11, 12] };
 let S = fresh();
@@ -672,7 +674,11 @@ function stats(vals){
   const sorted = Float64Array.from(vals).sort();
   return { n, mean, sd: Math.sqrt(q / n), min, max, median: sorted[n >> 1] };
 }
-const inScope = p => S.on[p.pos] && p.age >= S.ageMin && p.age <= S.ageMax;
+const inScope = p => !p.skip && S.on[p.pos] && p.age >= S.ageMin && p.age <= S.ageMax;
+// Classic and legend sides are told apart by name: nothing else in the game files marks them.
+const CLASSIC = /\bclassics?\b|\blegends?\b/i;
+const pool = () => db.players.filter(p => !p.skip);                 // everyone except left-out teams
+const clubs = () => [...db.teams.values()].filter(t => !(S.noClassic && t.classic));
 function ruleHits(r, p){
   if (r.pos !== "any" && (typeof r.pos === "number" ? p.pos !== r.pos : !GROUPS[r.pos].includes(p.pos))) return false;
   if (p.age < r.ageMin || p.age > r.ageMax || p.o0 < r.rMin || p.o0 > r.rMax) return false;
@@ -711,6 +717,7 @@ function eqAt(o){
 }
 // Order for every player: the shape (selected players only), then the rules, then his own lock or exact rating.
 function compute(){
+  for (const p of db.players){ const t = db.teams.get(p.team); p.skip = !!(S.noClassic && t && t.classic); }
   const scope = db.players.filter(inScope);
   const before = stats(scope.map(p => p.o0));
   const shaped = S.mean !== null || S.sd !== null || S.floor !== null || S.ceil !== null;
@@ -722,6 +729,7 @@ function compute(){
   let missed = 0;
   for (const p of db.players){
     p.ab1 = null; p.o1 = p.o0;
+    if (p.skip) continue;
     let t = p.o0;
     if (inScope(p)){
       t = warp(p.fine) + eqAt(p.o0) + S.pos[p.pos];
@@ -795,10 +803,10 @@ function drawHist(){
   }
   $("hist").innerHTML = s + "</svg>";
   $("hist").onpointermove = e => { const i = e.target.dataset && e.target.dataset.i; $("hover").textContent = i === undefined ? "" : `Rated ${+i + 40}: ${nf(h0[i])} now, ${nf(h1[i])} after`; };
-  $("chartTitle").textContent = "Players at each rating" + (R.scope.length < db.players.length ? " (players the shape applies to)" : "");
+  $("chartTitle").textContent = "Players at each rating" + (R.scope.length < pool().length ? " (players the shape applies to)" : "");
 }
 function drawNotes(){
-  const all = db.players, up = all.filter(p => p.o1 > p.o0).length, dn = all.filter(p => p.o1 < p.o0).length, sc = R.scope, out = all.length - sc.length;
+  const all = pool(), up = all.filter(p => p.o1 > p.o0).length, dn = all.filter(p => p.o1 < p.o0).length, sc = R.scope, out = all.length - sc.length;
   const notes = [];
   if (!up && !dn) notes.push("Nothing is changed yet. Move a fader, pick a starting point, or add a rule.");
   else {
@@ -808,7 +816,7 @@ function drawNotes(){
     const gap = k => { const v = all.map(p => p[k]).sort((a, b) => b - a), n = Math.max(1, Math.round(v.length / 100)); return v.slice(0, n).reduce((a, b) => a + b, 0) / n - v[v.length >> 1]; };
     notes.push(`The best 1% sit ${f1(gap("o1"))} points above the middle player (was ${f1(gap("o0"))}).`);
     if (db.teams.size){
-      const move = [...db.teams.values()].filter(t => t.players.length >= 11).map(t => ({ t, d: best11(t.players, "o1") - best11(t.players, "o0") })).sort((a, b) => b.d - a.d);
+      const move = clubs().filter(t => t.players.length >= 11).map(t => ({ t, d: best11(t.players, "o1") - best11(t.players, "o0") })).sort((a, b) => b.d - a.d);
       if (move.length && move[0].d - move[move.length - 1].d > 0.5) notes.push(`Biggest winner among clubs: ${move[0].t.name} (best 11 ${signed(+f1(move[0].d))}). Biggest loser: ${move[move.length - 1].t.name} (${signed(+f1(move[move.length - 1].d))}).`);
     }
     const noRules = !S.rules.some(r => r.on);
@@ -868,7 +876,7 @@ function groupRow(label, ps){
   return tr;
 }
 function drawBreakdown(){
-  const all = db.players;
+  const all = pool();
   const tiers = [[90, 99], [85, 89], [80, 84], [75, 79], [70, 74], [65, 69], [60, 64], [50, 59], [40, 49]];
   $("tierT").replaceChildren(headRow(["Rated", "Now", "After", "Change", "Share after"]), ...tiers.map(([a, b]) => {
     const n0 = all.filter(p => p.o0 >= a && p.o0 <= b).length, n1 = all.filter(p => p.o1 >= a && p.o1 <= b).length, tr = el("tr");
@@ -919,7 +927,7 @@ function drawClubs(){
   }
   $("cLeague").hidden = !db.leagues.size;
   const q = view.cq.trim().toLowerCase();
-  let list = [...db.teams.values()].filter(t => (!q || t.name.toLowerCase().includes(q)) && (!view.cleague || t.league === view.cleague))
+  let list = clubs().filter(t => (!q || t.name.toLowerCase().includes(q)) && (!view.cleague || t.league === view.cleague))
     .map(t => ({ t, b0: best11(t.players, "o0"), b1: best11(t.players, "o1") }));
   const key = { after: x => -x.b1, rise: x => x.b0 - x.b1, fall: x => x.b1 - x.b0, name: () => 0 }[view.csort];
   list.sort((a, b) => key(a) - key(b) || a.t.name.localeCompare(b.t.name));
@@ -937,7 +945,7 @@ function drawClubs(){
 // --- players ---
 function drawPlayers(){
   const q = view.q.trim().toLowerCase();
-  let list = db.players.filter(p => (!q || p.name.toLowerCase().includes(q)) && (view.pos === "any" || p.pos === view.pos) && (!view.team || p.team === view.team));
+  let list = pool().filter(p => (!q || p.name.toLowerCase().includes(q)) && (view.pos === "any" || p.pos === view.pos) && (!view.team || p.team === view.team));
   const key = { after: p => -p.o1, rise: p => p.o0 - p.o1, fall: p => p.o1 - p.o0 }[view.sort];
   list.sort((a, b) => key(a) - key(b) || b.o0 - a.o0 || a.id - b.id);
   const shown = list.slice(0, 60), clubs = db.teams.size > 0;
@@ -978,7 +986,12 @@ function drawControls(){
   const any = db.players.some(p => p.ab1);
   $("dl").disabled = db.sample || !any; $("csv").disabled = !any;
   $("save").hidden = !db.copy; $("save").disabled = !any; if (!db.copy) $("restore").hidden = true;
-  $("dlNote").textContent = db.sample ? "These are made-up players. Open your own game to make a file for it." : any ? "" : "Change something first.";
+  $("dlNote").textContent = db.sample ? "These are made-up players, so there is nothing to save. Open your own game first." : any ? "" : "Nothing to save yet, which is why the buttons are greyed out. No rating has been changed: move a fader in Mix, or add a rule in Rules.";
+  $("dlNote").hidden = !$("dlNote").textContent;
+  const cl = [...db.teams.values()].filter(t => t.classic);
+  $("classicRow").hidden = !cl.length; $("noClassic").checked = S.noClassic;
+  $("classicLabel").textContent = `Leave out ${cl.length} classic teams (${nf(cl.reduce((n, t) => n + t.players.length, 0))} players)`;
+  $("classicRow").title = cl.map(t => t.name.trim()).join(", ");
   $("undo").disabled = hist.at <= 0; $("redo").disabled = hist.at >= hist.list.length - 1;
 }
 function drawTab(){
@@ -1040,6 +1053,7 @@ function applyRecipe(o){
   if (Array.isArray(o.on)) n.on = n.on.map((_, i) => o.on[i] !== false);
   n.jit = num(o.jit, 0, 4) ?? 0; n.seed = int(o.seed, 1, 99999, 1);
   n.ageMin = int(o.ageMin, 15, 60, 15); n.ageMax = int(o.ageMax, 15, 60, 60);
+  n.noClassic = o.noClassic !== false;
   if (Array.isArray(o.rules)) n.rules = o.rules.slice(0, 50).filter(r => r && typeof r === "object").map(r => {
     const op = ["shift", "max", "min", "set"].includes(r.op) ? r.op : "shift";
     return freshRule({ on: r.on !== false, pos: ["any", "def", "mid", "att"].includes(r.pos) ? r.pos : int(r.pos, 0, 12, 0) === r.pos ? r.pos : "any",
@@ -1111,6 +1125,7 @@ for (const id of ["mean", "sd", "floor", "ceil", "jit"]) $(id).oninput = e => {
 $("ageMin").onchange = e => { S.ageMin = Math.max(15, Math.min(60, +e.target.value || 15)); changed(); };
 $("ageMax").onchange = e => { S.ageMax = Math.max(15, Math.min(60, +e.target.value || 60)); changed(); };
 $("reroll").onclick = () => { S.seed = 1 + Math.floor(Math.random() * 9999); if (!S.jit) S.jit = 1; changed(); };
+$("noClassic").onchange = e => { S.noClassic = e.target.checked; changed(); };
 $("reset").onclick = () => { S = fresh(); changed(); };
 $("undo").onclick = () => step(-1); $("redo").onclick = () => step(1);
 addEventListener("keydown", e => {
